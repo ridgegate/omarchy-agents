@@ -18,7 +18,18 @@ Panel {
   readonly property color track: Style.selectedFillFor(foreground, Color.accent)
   readonly property string fontFamily: bar ? bar.fontFamily : Style.font.family
 
-  readonly property var providers: usage.enabledProviders
+  // Usage tabs follow the agent list: only agents shown in the picker get a
+  // tab. Usage records with no shown agent (a hidden agent, or a provider such
+  // as OpenRouter that is not an agent here) are left out. Until the first
+  // agent scan lands every provider is shown, so the panel never opens empty.
+  readonly property var providers: {
+    var all = usage.enabledProviders
+    if (agentRows.length === 0) return all
+    var shown = {}
+    for (var i = 0; i < shownAgentRows.length; i++)
+      shown[usageIdForAgent(shownAgentRows[i].id)] = true
+    return all.filter(function(p) { return shown[p.providerId] === true })
+  }
   // The selection follows the provider, not the slot it happens to sit in: a
   // provider whose first scan lands while the panel is open would otherwise
   // shift the list underneath you and swap out what you were reading.
@@ -50,6 +61,17 @@ Panel {
   property bool editingList: false
   readonly property var shownAgentRows: agentRows.filter(function(a) { return !a.hidden })
   readonly property int hiddenCount: agentRows.length - shownAgentRows.length
+  readonly property var hiddenAgentIds: {
+    var ids = {}
+    for (var i = 0; i < agentRows.length; i++)
+      if (agentRows[i].hidden) ids[agentRows[i].id] = true
+    return ids
+  }
+  // Agent ids whose usage collector reports under a different id.
+  readonly property var usageIdAliases: ({ "cursor-agent": "cursor" })
+  function usageIdForAgent(id) {
+    return usageIdAliases[id] !== undefined ? usageIdAliases[id] : id
+  }
   property int agentRevision: 0
   property string defaultAgentId: ""
   property string focusedAgentId: ""
@@ -96,8 +118,9 @@ Panel {
   }
 
   function providerForAgentId(id) {
+    var usageId = usageIdForAgent(id)
     for (var i = 0; i < providers.length; i++)
-      if (providers[i].providerId === id) return providers[i]
+      if (providers[i].providerId === usageId) return providers[i]
     return null
   }
 
@@ -112,7 +135,7 @@ Panel {
   // An agent with no usage collector gets a placeholder instead of a stale
   // subscription; browsing a provider directly keeps the old switch path.
   readonly property bool agentHasNoUsage:
-    selectedAgentId !== "" && selectedAgentProvider === null
+    selectedAgentId !== "" && !hiddenAgentIds[selectedAgentId] && selectedAgentProvider === null
   readonly property var provider: agentHasNoUsage
     ? null
     : (providers.length > 0 ? providers[providerIndex] : null)
@@ -226,6 +249,8 @@ Panel {
     var id = focusedAgentId
     if (id === "" || id === lastFollowedAgent) return
     lastFollowedAgent = id
+    // A hidden agent's terminal does not pull the usage view onto it.
+    if (hiddenAgentIds[id]) return
     if (root.opened && !manualPick) focusAgent(id)
   }
 
