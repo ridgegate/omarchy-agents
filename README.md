@@ -1,52 +1,42 @@
 # Omarchy Agents
 
-A bar widget for [Omarchy](https://github.com/basecamp/omarchy) that puts your
-coding agents one click or one keystroke away: open or switch to any installed
-agent, give each one its own keyboard shortcut, pick the default agent, and read
-each subscription's usage — all from a single bar icon.
+A bar widget for [Omarchy](https://github.com/basecamp/omarchy) that gives every
+coding agent its own global keyboard shortcut, on top of Omarchy's own Agents
+panel: subscription limits, balances, local models, and the default agent.
 
-It is a fork of Omarchy's built-in `omarchy.agents` widget. The usage dashboard
-is upstream work; this fork layers an **agent picker and launcher** on top.
-
-<img width="468" height="678" alt="screenshot-2026-10-21_13-07-55" src="https://github.com/user-attachments/assets/531cc1f0-9145-4540-bb59-6b7df17d89c3" />
-<img width="537" height="472" alt="screenshot-2026-10-21_13-19-04" src="https://github.com/user-attachments/assets/b3d364bb-2a8a-47ac-8d9e-252ca9187268" />
-<img width="467" height="282" alt="screenshot-2026-10-21_13-21-15" src="https://github.com/user-attachments/assets/a2d324ae-d3f2-46c7-b09d-ab4d1b1a6c3d" />
+It is a fork of Omarchy's built-in `omarchy.agents` widget. Since 2.0 the panel
+is upstream's, copied unchanged from Omarchy 4.6.1 apart from a few lines that
+place this fork's **Shortcuts** section; everything for that section lives in
+`AgentShortcuts.qml` and `agents.sh`.
 
 ## Features
 
-- **Agent picker** — one row per installed agent, with its own mark and an
-  `open`/`active` marker when it has a terminal running.
-- **Open or switch in one click** — clicking a row focuses that agent's terminal
-  if it is already open, or launches it in a new one otherwise. Your default
-  agent is never changed by a click.
-- **Keyboard shortcuts** — give any installed agent a global shortcut from the
-  panel: click the chip at the right of its row (or press `s`), press the combo,
-  and Enter. The panel warns when the combo is already bound and takes it over
-  from the existing binding. A shortcut opens or switches to the agent exactly
-  like a row click.
-- **Show or hide agents** — click **Edit** in the agent header (or press `e`)
-  to list every installed agent with a show/hide toggle, so the menu holds only
-  the agents you use. Hidden agents keep their shortcuts. The list is stored in
-  `~/.config/omarchy/agents-hidden.json`.
+- **Everything in the stock Agents panel** — usage limits, balances and spend,
+  accounts, local models, the default-agent star, and a terminal button per
+  subscription. See Omarchy's own `shell/plugins/agents/README.md`.
+- **Keyboard shortcuts** — a **Shortcuts** section lists every installed agent.
+  Click the chip at the right of its line, press the combo, and Enter. The panel
+  warns when the combo is already bound and takes it over from the existing
+  binding.
+- **Open or switch** — clicking an agent's line, or pressing its shortcut,
+  focuses that agent's terminal if it is open, or launches it otherwise. Your
+  default agent is never changed.
+- **Show or hide agents** — **Edit** in the section's header puts an eye on
+  every line; hide the agents you don't want listed. Hidden agents keep their
+  shortcuts.
+- **Fold the section** — click the **Shortcuts** header to fold it down to one
+  line ("Shortcuts · 4 set"). The choice is remembered.
 - **Starts where you work** — a new agent terminal opens in the focused
   terminal's directory (or `~/Work` when that is `$HOME`).
-- **Default agent** — the checkbox on a row writes your default
-  (`~/.config/omarchy/defaults/agent`), so `omarchy agent` and the agent
-  keybinding follow it.
-- **Follows the focused terminal** — while the panel is open it tracks whichever
-  agent terminal is focused, and the bar glyph becomes that agent's mark.
-- **Usage dashboard** — rate-limit meters with pace, prepaid balance, tokens by
-  day, and the all-time model breakdown for each subscription (Claude, Codex,
-  Fireworks), unchanged from upstream.
 
 ## Requirements
 
-- Omarchy with the shell running (built against the current alpha).
-- `bash`, `jq`, and `hyprctl` — all present on a stock Omarchy install.
-- At least one coding agent installed (Claude Code, Codex, Copilot, Gemini, Antigravity, …).
-  The picker lists only agents Omarchy treats as installed — a real install at
-  `~/.local/bin/<id>`, or a package actually present in `mise` — so a stray
-  `~/.local/bin` mise wrapper for an agent you never installed does not appear.
+- Omarchy 4.6 or later with the shell running. The panel imports two stock
+  modules from `/usr/share/omarchy/shell/plugins/panels/`.
+- `bash`, `jq`, and `hyprctl`, all present on a stock Omarchy install.
+- At least one coding agent installed. The Shortcuts section lists only agents
+  Omarchy treats as installed: a real install at `~/.local/bin/<id>`, or a
+  package actually present in `mise`.
 
 ## Install
 
@@ -54,11 +44,11 @@ is upstream work; this fork layers an **agent picker and launcher** on top.
 omarchy plugin add https://github.com/ridgegate/omarchy-agents.git --enable
 ```
 
-This clones the repo to `~/.config/omarchy/plugins/agentselector.agents`, validates it,
-and adds it to your bar. Since it declares `omarchy.clonedFrom: omarchy.agents`,
-it takes the built-in's place in the bar.
+This clones the repo to `~/.config/omarchy/plugins/agentselector.agents`,
+validates it, and adds it to your bar. Since it declares
+`omarchy.clonedFrom: omarchy.agents`, it takes the built-in's place in the bar.
 
-If you end up with two agents icons, remove the built-in one:
+If you end up with two Agents icons, remove the built-in one:
 
 ```bash
 omarchy plugin disable omarchy.agents
@@ -79,7 +69,11 @@ The folder name must match the plugin `id` in `manifest.json` (`agentselector.ag
 
 ```bash
 omarchy plugin update agentselector.agents
+omarchy restart shell
 ```
+
+The shell hot-reloads `Panel.qml` but keeps its cached copy of
+`AgentShortcuts.qml`, so restart it after an update or a hand edit.
 
 ### Uninstall
 
@@ -94,61 +88,49 @@ omarchy plugin disable agentselector.agents
 omarchy plugin remove agentselector.agents
 ```
 
-After changing the plugin's QML by hand, run `omarchy restart shell` — a plain
-`rescanPlugins` reloads the QML but does not always rebuild a bar widget's newly
-added children.
-
 ## Usage
 
-- Bar icon **left click** — open the panel.
-- Bar icon **right click** — open Omarchy's own agent picker (`omarchy-agent --pick`).
-- Bar icon **middle click** — switch to the next subscription.
-- In the panel: click an **agent row** to open or switch to its terminal, click
-  its **checkbox** to make it the default, click its **shortcut chip** (or `s` on
-  the selected row) to assign a keyboard shortcut, click **Edit** (or `e`) to
-  show or hide agents, `h`/`l` to switch subscription,
-  `j`/`k` to scroll, `r`/Enter to refresh, Tab to the neighboring panel, Esc to
-  close.
-- IPC: `omarchy-shell omarchy.agents toggle` (also `open`, `close`, `refresh`).
+- Bar icon: as the stock Agents widget.
+- **Shortcuts** section, at the bottom of the panel:
+  - click an agent's line to open or switch to it;
+  - click its chip (**Set key** or its combo) to record a shortcut;
+  - click the header to fold or unfold the section;
+  - click **Edit**, then an agent's eye, to hide or show it, and **Done**.
+- IPC uses the built-in target: `omarchy-shell omarchy.agents toggle` (also
+  `open`, `close`, `refresh`).
 
 ## How it works
 
-`agents.sh`, bundled next to `Panel.qml`, does the work:
+`agents.sh`, next to `Panel.qml`, does the work:
 
 - **Installed** — an agent is offered only when Omarchy would treat it as
   installed: a real install at `~/.local/bin/<id>` (a symlink, or a script
-  Omarchy did not write), or a package that is actually in `mise`. The
-  `~/.local/bin` mise wrapper Omarchy writes for each agent is ignored unless
-  its package is really installed, so agents that are merely declared — or were
-  uninstalled — do not appear. Each id's label, glyph, and icon font live in
-  `agents.json`.
-- **Default** — read from `~/.config/omarchy/defaults/agent`; `agents.sh set ID`
-  writes it.
+  Omarchy did not write), or a package that is actually in `mise`. Each id's
+  label, glyph, and icon font live in `agents.json`. Its mark is the stock
+  `assets/<id>.svg` when there is one.
 - **Open / focused** — `hyprctl clients -j` gives the pid of every
   `org.omarchy.agent` window; the agent is whichever known binary appears in
-  that window's process tree (exe basename, a `cmdline` token, or an
-  `…/installs/<id>/` path, so mise-shimmed agents resolve too). The focused one
-  is the active window.
-- **Clicking a row** — runs `agents.sh activate ID`, which focuses the agent's
-  window if it is open, else launches it. Launching reuses Omarchy's own
-  launcher (so each agent gets its usual flags and the shared
-  `org.omarchy.agent` app-id) by swapping the default in for the moment of the
-  launch and restoring it, so your default never changes. Agents Omarchy does
-  not know how to start — Antigravity (`agy`) today — get their command in
-  `agents.sh` and are launched straight into an `org.omarchy.agent` terminal.
-
-The widget polls `agents.sh state` every 2 seconds (per bar instance).
+  that window's process tree.
+- **Activate** — `agents.sh activate ID` focuses the agent's window if it is
+  open, else launches it with `omarchy-agent --agent ID`, which gives each agent
+  its usual unattended flags without touching the default.
+- **Hidden / folded** — `~/.config/omarchy/agents-hidden.json` (a list of ids)
+  and `~/.config/omarchy/agents-shortcuts-collapsed` (present while folded),
+  written by `agents.sh hide|show ID` and `agents.sh collapse on|off`.
 
 ## Keyboard shortcuts
 
 Shortcuts are stored in `~/.config/omarchy/agent-shortcuts.json`
 (`{"claude": "SUPER + SHIFT + A"}`) and compiled into
 `~/.config/hypr/agent-shortcuts.lua`, where each one runs
-`agents.sh activate <id>`. The first time you save a shortcut, the widget
-appends `require("hypr.agent-shortcuts")` to the end of
-`~/.config/hypr/bindings.lua`, so agent shortcuts win over earlier bindings on
-the same keys. Each combo is unbound before it is bound, which is how it takes
-over an Omarchy default.
+`agents.sh activate <id>`. Saving a shortcut appends
+`require("hypr.agent-shortcuts")` to the end of `~/.config/hypr/bindings.lua`
+if it is missing, so agent shortcuts win over earlier bindings on the same keys.
+Each combo is unbound before it is bound, which is how it takes over an Omarchy
+default. A combo Hyprland rejects is rolled back.
+
+If an Omarchy update resets `bindings.lua`, the `require` line goes with it;
+`agents.sh shortcut apply` puts it back.
 
 In the editor, hold the modifiers and press a key, or toggle the Super / Shift /
 Ctrl / Alt chips and press just the key. A combo needs Super, Ctrl, or Alt (a
@@ -163,28 +145,16 @@ agents.sh shortcut clear codex
 agents.sh shortcut apply    # rebuild the Lua module and reload Hyprland
 ```
 
-To remove the plugin cleanly, clear its shortcuts first (or delete the
-`require("hypr.agent-shortcuts")` line from `bindings.lua`).
+## Syncing with upstream
 
-## Panel
+To follow a newer Omarchy panel, copy `Panel.qml`, `Main.qml`, `Agent.qml`,
+`collectors.py`, and `assets/` from `/usr/share/omarchy/shell/plugins/agents/`,
+then re-apply this fork's changes to `Panel.qml`. Each one is marked
+`agentselector.agents`:
 
-- **Agent** — the picker described above, with each agent's shortcut.
-- **Shortcut** — the shortcut editor, shown under the picker while it is open.
-- **Hero** — the mark, the tool, and the plan it runs on ("Max 20x", "Pro").
-- **Subscription switch** — one chip per enabled subscription; shown only when
-  more than one is enabled.
-- **Limits** — percentage of each allowance used, a meter, and the reset
-  countdown.
-- **Balance** — prepaid subscriptions report a credit ledger instead of limits.
-- **Tokens by day / by model** — the last week, and the all-time model split.
-
-## Data
-
-Each subscription is one JSON record in
-`~/.local/state/omarchy/agents/usage/`, written by `omarchy-agent-usage-update`.
-The widget invokes it on its refresh timer and picks up any record that lands in
-the directory. Adding a subscription never touches this plugin — see the
-`claude`, `codex`, and `fireworks` collectors in Omarchy's `bin/`.
+- the two `../panels/...` imports, rewritten as `file:///usr/share/omarchy/shell/plugins/panels/...`;
+- `|| agentShortcuts.recording` on the key catcher's `blocked`;
+- the `AgentShortcuts { }` section after "Make something cool".
 
 ## Settings
 
@@ -199,14 +169,13 @@ Settings live in the widget's entry in `~/.config/omarchy/shell.json`, set with
 | `syncFileName` | `<hostname>.json` | This machine's snapshot file |
 | `syncDeviceId` | hostname | Stable device name inside the snapshot |
 
-Per-subscription enablement is nested; pass the whole `providers` object as
-JSON:
+Per-subscription enablement is nested under `providers` (see `manifest.json`
+for every id); pass the whole object as JSON:
 
 ```bash
 omarchy bar set agentselector.agents providers '{
   "claude": { "enabled": true },
-  "codex":  { "enabled": false },
-  "fireworks": { "enabled": true }
+  "codex":  { "enabled": false }
 }' --json
 ```
 
@@ -221,8 +190,9 @@ rename the id and folder together.
 ## Credits and license
 
 Forked from Omarchy's built-in `omarchy.agents` widget — the usage dashboard and
-the `assets/` marks are upstream work by the Omarchy authors. The agent picker,
-keyboard shortcuts, `agents.sh`, and `agents.json` are additions in this fork.
+the `assets/` marks are upstream work by the Omarchy authors. The Shortcuts
+section (`AgentShortcuts.qml`), `agents.sh`, and `agents.json` are additions in
+this fork.
 
 MIT — see [LICENSE](LICENSE). Original copyright © David Heinemeier Hansson;
 modifications © ridgegate.

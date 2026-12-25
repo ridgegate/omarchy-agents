@@ -12,6 +12,7 @@
 #   agents.sh activate ID -> focus ID's terminal if open, else launch it
 #   agents.sh hide ID    -> leave ID out of the panel's agent list
 #   agents.sh show ID    -> put ID back in the list
+#   agents.sh collapse on|off -> fold or unfold the panel's Shortcuts section
 #   agents.sh shortcut set ID COMBO -> bind COMBO (e.g. "SUPER + SHIFT + A") to
 #                        activate ID; a combo belongs to one agent at a time
 #   agents.sh shortcut clear ID     -> drop ID's shortcut
@@ -26,7 +27,7 @@ self_dir=$(dirname "$(readlink -f "$0")")
 meta_path="$self_dir/agents.json"
 
 # Fallback id list if the metadata file is missing.
-KNOWN_AGENTS=(pi omp opencode claude codex crush grok gemini agy openclaw hermes copilot muse cursor-agent)
+KNOWN_AGENTS=(pi omp opencode ori claude codex grok openclaw agy hermes copilot crush cursor-agent muse kimi qwen dsh mcode freebuff kilo devin amp)
 
 # Shortcuts are stored as {id: combo} and compiled into a Lua module that
 # ~/.config/hypr/bindings.lua requires, so they survive shell and plugin reloads.
@@ -36,6 +37,8 @@ hypr_bindings="$HOME/.config/hypr/bindings.lua"
 # Agents left out of the panel's list, as a JSON array of ids. Hiding only
 # tidies the menu: a hidden agent keeps its shortcut and still launches.
 hidden_path="$HOME/.config/omarchy/agents-hidden.json"
+# Present while the panel's Shortcuts section is folded away.
+collapsed_path="$HOME/.config/omarchy/agents-shortcuts-collapsed"
 
 # id -> Hyprland window address for agents that currently have a terminal open.
 declare -A ID_ADDR=()
@@ -165,47 +168,18 @@ focus_agent() {
   hyprctl dispatch focuswindow "address:$addr" >/dev/null 2>&1
 }
 
-# Launch an agent in a new Omarchy agent terminal.
-#
-# Omarchy only launches the *default* agent: `omarchy-agent` reads
-# ~/.config/omarchy/defaults/agent and then execs the matching command (each
-# agent has its own flags, e.g. `gemini --yolo`). To honour "clicking an agent
-# should not change my default", borrow that launcher without leaving the
-# default changed: swap the file in, launch, restore. omarchy-agent reads the
-# file immediately, long before it blocks on the terminal, so we detach it and
-# restore after a short settle rather than waiting on it.
+# Launch an agent in a new Omarchy agent terminal, without touching the
+# default: `omarchy-agent --agent ID` starts that agent with its own
+# unattended flags. It starts where you are working, the focused terminal's
+# directory, as Omarchy's own terminal binding does; omarchy-agent moves a
+# $HOME start to ~/Work.
 launch_agent() {
-  local id=$1 f prev
+  local id=$1 dir
   [[ -n $id ]] || { echo "launch needs an agent id" >&2; exit 1; }
   is_installed "$id" || { echo "$id is not installed" >&2; exit 1; }
-
-  # Agents Omarchy's own launcher does not know how to start are launched
-  # directly in an agent terminal, with the same unattended flag the Omarchy
-  # ones use. Startup flags for these live here.
-  # Start where you are working: the focused terminal's directory, as Omarchy's
-  # own terminal binding does. omarchy-agent moves a $HOME start to ~/Work.
-  local dir
   dir=$(omarchy-cmd-terminal-cwd 2>/dev/null)
   [[ -d $dir ]] || dir="$HOME"
-
-  local -a direct=()
-  case $id in
-  agy) direct=(agy --dangerously-skip-permissions) ;;
-  esac
-  if ((${#direct[@]})); then
-    [[ $dir == "$HOME" && -d $HOME/Work ]] && dir="$HOME/Work"
-    setsid bash -c 'cd "$1" && shift && exec omarchy-launch-tui --app-id=org.omarchy.agent "$@"' \
-      _ "$dir" "${direct[@]}" >/dev/null 2>&1 </dev/null &
-    return 0
-  fi
-
-  f="$HOME/.config/omarchy/defaults/agent"
-  prev=$(head -n1 "$f" 2>/dev/null | tr -d '[:space:]')
-  mkdir -p "$(dirname "$f")"
-  printf '%s\n' "$id" >"$f"
-  setsid bash -c 'cd "$1" && exec omarchy-agent' _ "$dir" >/dev/null 2>&1 </dev/null &
-  sleep 0.6
-  if [[ -n $prev ]]; then printf '%s\n' "$prev" >"$f"; else rm -f "$f"; fi
+  setsid bash -c 'cd "$1" && exec omarchy-agent --agent "$2"' _ "$dir" "$id" >/dev/null 2>&1 </dev/null &
 }
 
 shortcuts() {
@@ -334,6 +308,18 @@ build_state() {
   scan_active
   open_json=$(json_list "${OPEN_IDS[@]+"${OPEN_IDS[@]}"}")
 
+  # The marks the stock assets carry for each installed agent, so the panel
+  # only asks for files that exist: {id: {dark: "x.svg", light: "x-light.svg"}}.
+  local marks_json='{}' asset dark light
+  for id in "${installed[@]+"${installed[@]}"}"; do
+    asset=$id
+    [[ $id == cursor-agent ]] && asset=cursor
+    dark="" light=""
+    [[ -f $self_dir/assets/$asset.svg ]] && dark="$asset.svg"
+    [[ -f $self_dir/assets/$asset-light.svg ]] && light="$asset-light.svg"
+    marks_json=$(jq -c --arg id "$id" --arg d "$dark" --arg l "$light" '. + {($id): {dark: $d, light: $l}}' <<<"$marks_json")
+  done
+
   jq -n \
     --arg default "$default" \
     --arg focused "$FOCUSED" \
@@ -342,9 +328,12 @@ build_state() {
     --argjson open "$open_json" \
     --argjson shortcuts "$(shortcuts)" \
     --argjson hidden "$(hidden)" \
+    --argjson marks "$marks_json" \
+    --argjson collapsed "$([[ -e $collapsed_path ]] && echo true || echo false)" \
     '
     {
       default: $default,
+      collapsed: $collapsed,
       focused: $focused,
       agents: [
         $meta[]
@@ -359,7 +348,9 @@ build_state() {
             running: (($open | index($m.id)) != null),
             focused: ($m.id == $focused),
             shortcut: ($shortcuts[$m.id] // ""),
-            hidden: (($hidden | index($m.id)) != null)
+            hidden: (($hidden | index($m.id)) != null),
+            mark: ($marks[$m.id].dark // ""),
+            markLight: ($marks[$m.id].light // "")
           }
       ]
     }'
@@ -397,10 +388,18 @@ shortcut)
   shift
   shortcut_cmd "$@"
   ;;
+collapse)
+  # Fold (on) or unfold (off) the panel's Shortcuts section.
+  case ${2:-} in
+  on) mkdir -p "$(dirname "$collapsed_path")" && : >"$collapsed_path" ;;
+  off) rm -f "$collapsed_path" ;;
+  *) echo "usage: agents.sh collapse <on|off>" >&2; exit 1 ;;
+  esac
+  ;;
 hide) set_hidden "${2:-}" true ;;
 show) set_hidden "${2:-}" false ;;
 *)
-  echo "usage: agents.sh <state|list|active|set ID|focus ID|launch ID|activate ID|hide ID|show ID|shortcut ...>" >&2
+  echo "usage: agents.sh <state|list|active|set ID|focus ID|launch ID|activate ID|hide ID|show ID|collapse on|off|shortcut ...>" >&2
   exit 1
   ;;
 esac

@@ -1,15 +1,21 @@
 [
   {
+    "id": "amp",
+    "label": "Amp",
+    "icon": "",
+    "iconFont": "omarchy"
+  },
+  {
     "id": "agy",
     "label": "Antigravity",
-    "icon": "󰫢",
-    "iconFont": ""
+    "icon": "",
+    "iconFont": "omarchy"
   },
   {
     "id": "claude",
-    "label": "Claude",
-    "icon": "󰛄",
-    "iconFont": ""
+    "label": "Claude Code",
+    "icon": "",
+    "iconFont": "omarchy"
   },
   {
     "id": "codex",
@@ -18,16 +24,10 @@
     "iconFont": "omarchy"
   },
   {
-    "id": "copilot",
-    "label": "Copilot",
-    "icon": "",
-    "iconFont": ""
-  },
-  {
     "id": "crush",
     "label": "Crush",
-    "icon": "󰋑",
-    "iconFont": ""
+    "icon": "",
+    "iconFont": "omarchy"
   },
   {
     "id": "cursor-agent",
@@ -36,14 +36,32 @@
     "iconFont": "omarchy"
   },
   {
-    "id": "gemini",
-    "label": "Gemini",
-    "icon": "󰊭",
+    "id": "dsh",
+    "label": "DeepSeek Harness",
+    "icon": "",
+    "iconFont": "omarchy"
+  },
+  {
+    "id": "devin",
+    "label": "Devin",
+    "icon": "",
+    "iconFont": "omarchy"
+  },
+  {
+    "id": "freebuff",
+    "label": "Freebuff",
+    "icon": "",
+    "iconFont": "omarchy"
+  },
+  {
+    "id": "copilot",
+    "label": "GitHub Copilot",
+    "icon": "",
     "iconFont": ""
   },
   {
     "id": "grok",
-    "label": "Grok",
+    "label": "Grok Build",
     "icon": "",
     "iconFont": "omarchy"
   },
@@ -54,14 +72,32 @@
     "iconFont": "omarchy"
   },
   {
+    "id": "kilo",
+    "label": "Kilo",
+    "icon": "",
+    "iconFont": "omarchy"
+  },
+  {
+    "id": "kimi",
+    "label": "Kimi Code",
+    "icon": "",
+    "iconFont": "omarchy"
+  },
+  {
+    "id": "mcode",
+    "label": "MiniMax Code",
+    "icon": "",
+    "iconFont": "omarchy"
+  },
+  {
     "id": "muse",
     "label": "Muse Code",
-    "icon": "󰛤",
-    "iconFont": ""
+    "icon": "",
+    "iconFont": "omarchy"
   },
   {
     "id": "omp",
-    "label": "omp",
+    "label": "Oh My Pi",
     "icon": "",
     "iconFont": "omarchy"
   },
@@ -78,9 +114,21 @@
     "iconFont": "omarchy"
   },
   {
+    "id": "ori",
+    "label": "Ori",
+    "icon": "",
+    "iconFont": "omarchy"
+  },
+  {
     "id": "pi",
     "label": "Pi",
     "icon": "",
+    "iconFont": "omarchy"
+  },
+  {
+    "id": "qwen",
+    "label": "Qwen Code",
+    "icon": "",
     "iconFont": "omarchy"
   }
 ]
